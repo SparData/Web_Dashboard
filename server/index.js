@@ -279,8 +279,8 @@ async function warmCache() {
   }
 }
 
-// Start the server
-app.listen(PORT, () => {
+// Start the server (bind 0.0.0.0 for cloud hosts like Render)
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Server is running on port ${PORT}`);
   warmCache();
 });
