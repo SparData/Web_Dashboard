@@ -6,7 +6,9 @@ import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-dotenv.config({ path: path.join(__dirname, '.env') });
+if (!process.env.RENDER) {
+  dotenv.config({ path: path.join(__dirname, '.env') });
+}
 
 const { Pool } = pg;
 
@@ -36,11 +38,22 @@ const pool = new Pool({
   connectionTimeoutMillis: 5000, // Return an error after 5s if connection cannot be established
 });
 
+export const dbHealth = {
+  connected: false,
+  lastError: null,
+  lastCheckedAt: null,
+};
+
 // Test connection on startup
 pool.query('SELECT NOW()', (err, res) => {
+  dbHealth.lastCheckedAt = new Date().toISOString();
   if (err) {
+    dbHealth.connected = false;
+    dbHealth.lastError = err.message;
     console.error('❌ Error connecting to the database:', err.stack);
   } else {
+    dbHealth.connected = true;
+    dbHealth.lastError = null;
     console.log(`✅ Successfully connected to database: ${process.env.DB_DATABASE || 'PostgreSQL (DATABASE_URL)'} at ${res.rows[0].now}`);
   }
 });

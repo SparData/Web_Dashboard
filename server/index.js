@@ -1,10 +1,7 @@
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import compression from 'compression';
-import pool from './db.js';
-
-dotenv.config();
+import pool, { dbHealth } from './db.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -48,10 +45,32 @@ function setCached(key, data, ttlMs = DEFAULT_TTL_MS) {
   cache.set(key, { data, expiresAt: Date.now() + ttlMs, cachedAt: Date.now() });
 }
 
-// Healthy check route
-app.get('/api/health', (req, res) => {
+// Root status route
+app.get('/', (req, res) => {
+  res.json({
+    service: 'Web Dashboard API',
+    status: 'running',
+    health: '/api/health'
+  });
+});
+
+// Healthy check route with live DB ping
+app.get('/api/health', async (req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    dbHealth.connected = true;
+    dbHealth.lastError = null;
+    dbHealth.lastCheckedAt = new Date().toISOString();
+  } catch (err) {
+    dbHealth.connected = false;
+    dbHealth.lastError = err.message;
+    dbHealth.lastCheckedAt = new Date().toISOString();
+  }
+
   res.json({ 
-    status: 'healthy', 
+    status: 'healthy',
+    dbConnected: dbHealth.connected,
+    dbError: dbHealth.lastError,
     timestamp: new Date().toISOString(),
     database: process.env.DB_DATABASE || 'PostgreSQL (DATABASE_URL)', 
     cachedKeys: Array.from(cache.keys()),

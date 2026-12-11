@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { LayoutDashboard, CheckCircle2, ShoppingBag, LogOut } from 'lucide-react';
 import Filters from './components/Filters';
 import RefreshControl from './components/RefreshControl';
@@ -66,6 +66,7 @@ export default function App() {
   const [dbAvailabilityPercentage, setDbAvailabilityPercentage] = useState(null);
   const [dbAvgSearchRank, setDbAvgSearchRank] = useState(null);
   const [dbStatus, setDbStatus] = useState('connecting'); // 'connecting', 'connected', 'offline'
+  const dbStatusRef = useRef('connecting');
 
   // Live Auto-Refresh & Background Polling State
   const [refreshInterval, setRefreshInterval] = useState(() => {
@@ -93,7 +94,8 @@ export default function App() {
       setIsRefreshing(true);
     }
     try {
-      if (!isBackground && dbStatus !== 'connected') {
+      if (!isBackground && dbStatusRef.current !== 'connected') {
+        dbStatusRef.current = 'connecting';
         setDbStatus('connecting');
       }
 
@@ -126,6 +128,7 @@ export default function App() {
       setDbAvgDiscount(kpisData.avgDiscount);
       setDbAvailabilityPercentage(kpisData.availabilityPercentage);
       setDbAvgSearchRank(kpisData.avgSearchRank);
+      dbStatusRef.current = 'connected';
       setDbStatus('connected');
       setLastSyncTime(new Date());
     } catch (err) {
@@ -185,15 +188,19 @@ export default function App() {
         }
         return prev;
       });
-      setDbStatus(prev => prev === 'connected' ? 'connected' : 'offline');
+      setDbStatus(prev => {
+        const nextStatus = prev === 'connected' ? 'connected' : 'offline';
+        dbStatusRef.current = nextStatus;
+        return nextStatus;
+      });
     } finally {
       setIsRefreshing(false);
     }
-  }, [dbStatus]);
+  }, []);
 
-  // Initial fetch on component mount
+  // Initial fetch on component mount (force refresh so backend + PostgreSQL sync simultaneously)
   useEffect(() => {
-    loadData(false, false);
+    loadData(true, false);
   }, [loadData]);
 
   // Periodic Auto-refresh Timer
@@ -659,7 +666,7 @@ export default function App() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
               <h1>Automated BI Dashboard</h1>
               {dbStatus === 'connected' ? (
-                <span className="badge success" style={{ fontSize: '0.75rem', padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: '6px' }} title="Connected to PostgreSQL database: Analytics_DB on port 5000">
+                <span className="badge success" style={{ fontSize: '0.75rem', padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: '6px' }} title={`Connected to live backend at ${API_BASE_URL}`}>
                   <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#10b981', display: 'inline-block' }} />
                   Live Database
                 </span>
