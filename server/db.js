@@ -38,6 +38,15 @@ const pool = new Pool({
   connectionTimeoutMillis: 5000, // Return an error after 5s if connection cannot be established
 });
 
+export function formatDbError(err) {
+  if (!err) return null;
+  if (err.message) return err.message;
+  if (Array.isArray(err.errors) && err.errors.length) {
+    return err.errors.map(e => e.message || e.code || String(e)).join('; ');
+  }
+  return err.code || err.name || 'Unknown database connection error';
+}
+
 export const dbHealth = {
   connected: false,
   lastError: null,
@@ -49,7 +58,7 @@ pool.query('SELECT NOW()', (err, res) => {
   dbHealth.lastCheckedAt = new Date().toISOString();
   if (err) {
     dbHealth.connected = false;
-    dbHealth.lastError = err.message;
+    dbHealth.lastError = formatDbError(err);
     console.error('❌ Error connecting to the database:', err.stack);
   } else {
     dbHealth.connected = true;

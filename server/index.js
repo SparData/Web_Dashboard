@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import compression from 'compression';
-import pool, { dbHealth } from './db.js';
+import pool, { dbHealth, formatDbError } from './db.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -63,7 +63,7 @@ app.get('/api/health', async (req, res) => {
     dbHealth.lastCheckedAt = new Date().toISOString();
   } catch (err) {
     dbHealth.connected = false;
-    dbHealth.lastError = err.message;
+    dbHealth.lastError = formatDbError(err);
     dbHealth.lastCheckedAt = new Date().toISOString();
   }
 
@@ -71,6 +71,7 @@ app.get('/api/health', async (req, res) => {
     status: 'healthy',
     dbConnected: dbHealth.connected,
     dbError: dbHealth.lastError,
+    dbTarget: process.env.DATABASE_URL ? 'DATABASE_URL' : (process.env.DB_HOST || 'unset (localhost fallback)'),
     timestamp: new Date().toISOString(),
     database: process.env.DB_DATABASE || 'PostgreSQL (DATABASE_URL)', 
     cachedKeys: Array.from(cache.keys()),
