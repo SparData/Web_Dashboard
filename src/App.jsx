@@ -67,6 +67,7 @@ export default function App() {
   const [dbAvgSearchRank, setDbAvgSearchRank] = useState(null);
   const [dbStatus, setDbStatus] = useState('connecting'); // 'connecting', 'connected', 'offline'
   const dbStatusRef = useRef('connecting');
+  const isFetchingRef = useRef(false);
 
   // Live Auto-Refresh & Background Polling State
   const [refreshInterval, setRefreshInterval] = useState(() => {
@@ -88,8 +89,10 @@ export default function App() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState(null);
 
-  // Centralized data fetcher with query-based cache busting
+  // Centralized data fetcher with query-based cache busting and in-flight overlap guard
   const loadData = useCallback(async (forceRefresh = false, isBackground = false) => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
     if (!isBackground) {
       setIsRefreshing(true);
     }
@@ -194,6 +197,7 @@ export default function App() {
         return nextStatus;
       });
     } finally {
+      isFetchingRef.current = false;
       setIsRefreshing(false);
     }
   }, []);

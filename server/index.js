@@ -67,13 +67,13 @@ app.get('/api/health', async (req, res) => {
     dbHealth.lastCheckedAt = new Date().toISOString();
   }
 
-  res.json({ 
+  res.json({
     status: 'healthy',
     dbConnected: dbHealth.connected,
     dbError: dbHealth.lastError,
     dbTarget: process.env.DATABASE_URL ? 'DATABASE_URL' : (process.env.DB_HOST || 'unset (localhost fallback)'),
     timestamp: new Date().toISOString(),
-    database: process.env.DB_DATABASE || 'PostgreSQL (DATABASE_URL)', 
+    database: process.env.DB_DATABASE || 'PostgreSQL (DATABASE_URL)',
     cachedKeys: Array.from(cache.keys()),
     defaultTtlSeconds: DEFAULT_TTL_MS / 1000
   });
@@ -141,23 +141,89 @@ app.get('/api/banner-ads', async (req, res) => {
   }
 });
 
-// Endpoint to fetch product listings (with caching)
+// Endpoint to fetch product listings via low-memory keyset streaming (handles 1M+ rows within 512MB RAM)
 app.get('/api/product-listings', async (req, res) => {
+  const BATCH_SIZE = 20000;
+  let clientAborted = false;
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      clientAborted = true;
+    }
+  });
+
+  let headersSent = false;
   try {
-    const forceRefresh = shouldBypassCache(req);
-    const cached = getCached('product-listings', forceRefresh);
-    if (cached) {
-      res.set('X-Cache-Status', 'HIT');
-      return res.json(cached);
+    let lastSno = 0;
+    let isFirstRow = true;
+
+    while (!clientAborted) {
+      const result = await pool.query(
+        `SELECT
+           s_no,
+           rank_num,
+           TRIM(source_chain) AS source_chain,
+           title,
+           brand,
+           category,
+           rating_of_5,
+           price,
+           original_price,
+           TRIM(availability) AS availability,
+           discount,
+           TRIM(pincode) AS pincode,
+           city,
+           scrape_date,
+           product
+         FROM public.raw_data
+         WHERE s_no > $1
+         ORDER BY s_no ASC
+         LIMIT $2`,
+        [lastSno, BATCH_SIZE]
+      );
+
+      if (!headersSent) {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.set('X-Cache-Status', 'STREAM');
+        res.write('[');
+        headersSent = true;
+      }
+
+      if (result.rows.length === 0) {
+        break;
+      }
+
+      lastSno = result.rows[result.rows.length - 1].s_no;
+      const serialized = result.rows.map((row) => JSON.stringify(row)).join(',');
+      const chunk = isFirstRow ? serialized : `,${serialized}`;
+      isFirstRow = false;
+
+      if (!res.write(chunk)) {
+        await new Promise((resolve) => {
+          const done = () => {
+            res.removeListener('drain', done);
+            res.removeListener('close', done);
+            resolve();
+          };
+          res.once('drain', done);
+          res.once('close', done);
+        });
+      }
+
+      if (result.rows.length < BATCH_SIZE) {
+        break;
+      }
     }
 
-    const result = await pool.query('SELECT * FROM raw_data ORDER BY s_no ASC');
-    setCached('product-listings', result.rows);
-    res.set('X-Cache-Status', 'MISS');
-    res.json(result.rows);
+    if (!clientAborted) {
+      res.end(']');
+    }
   } catch (error) {
-    console.error('Error fetching product listings:', error);
-    res.status(500).json({ error: 'Internal Server Error', details: error.message });
+    console.error('Error streaming product listings:', error);
+    if (!headersSent) {
+      res.status(500).json({ error: 'Internal Server Error', details: error.message });
+    } else {
+      res.destroy(error);
+    }
   }
 });
 
