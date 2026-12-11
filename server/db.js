@@ -33,9 +33,9 @@ const poolConfig = process.env.DATABASE_URL
 const pool = new Pool({
   ...poolConfig,
   ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
-  max: 20, // Maximum number of connection clients in pool
+  max: 3, // Keep pool small so cloud free-tier PostgreSQL (256MB RAM) never OOMs under concurrent scans
   idleTimeoutMillis: 30000, // Close idle clients after 30s
-  connectionTimeoutMillis: 5000, // Return an error after 5s if connection cannot be established
+  connectionTimeoutMillis: 10000, // Return an error after 10s if connection cannot be established
 });
 
 export function formatDbError(err) {

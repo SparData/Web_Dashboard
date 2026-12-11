@@ -104,25 +104,31 @@ export default function App() {
 
       const queryParam = forceRefresh ? `?refresh=1&_t=${Date.now()}` : '';
       const metaQueryParam = forceMeta ? `?refresh=1&_t=${Date.now()}` : '';
-      const [adsRes, productsRes, distinctTitlesRes, distinctBrandsRes, kpisRes] = await Promise.all([
+
+      // Fetch lightweight summary/metadata first, then stream product listings so cloud DB doesn't spike RAM
+      const [adsRes, distinctTitlesRes, distinctBrandsRes, kpisRes] = await Promise.all([
         fetch(`${API_BASE_URL}/api/banner-ads${queryParam}`),
-        fetch(`${API_BASE_URL}/api/product-listings${queryParam}`),
         fetch(`${API_BASE_URL}/api/distinct-titles${metaQueryParam}`),
         fetch(`${API_BASE_URL}/api/distinct-brands${metaQueryParam}`),
         fetch(`${API_BASE_URL}/api/kpis${queryParam}`)
       ]);
 
-      if (!adsRes.ok || !productsRes.ok || !distinctTitlesRes.ok || !distinctBrandsRes.ok || !kpisRes.ok) {
+      if (!adsRes.ok || !distinctTitlesRes.ok || !distinctBrandsRes.ok || !kpisRes.ok) {
         throw new Error('Failed to fetch from API');
       }
 
-      const [adsData, productsData, distinctTitlesData, distinctBrandsData, kpisData] = await Promise.all([
+      const [adsData, distinctTitlesData, distinctBrandsData, kpisData] = await Promise.all([
         adsRes.json(),
-        productsRes.json(),
         distinctTitlesRes.json(),
         distinctBrandsRes.json(),
         kpisRes.json()
       ]);
+
+      const productsRes = await fetch(`${API_BASE_URL}/api/product-listings${queryParam}`);
+      if (!productsRes.ok) {
+        throw new Error('Failed to fetch product listings from API');
+      }
+      const productsData = await productsRes.json();
 
       setBannerAds(adsData);
       setProductListings(productsData);
@@ -213,8 +219,8 @@ export default function App() {
     if (refreshInterval <= 0) return;
 
     const timer = setInterval(() => {
-      // Pause countdown when browser tab is hidden to save background bandwidth
-      if (typeof document !== 'undefined' && document.hidden) {
+      // Pause countdown when tab is hidden or a sync request is already running
+      if ((typeof document !== 'undefined' && document.hidden) || isFetchingRef.current) {
         return;
       }
 

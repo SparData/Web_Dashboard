@@ -141,9 +141,9 @@ app.get('/api/banner-ads', async (req, res) => {
   }
 });
 
-// Endpoint to fetch product listings via PostgreSQL json_agg keyset streaming (minimal Node CPU & RAM)
+// Endpoint to fetch product listings via low-memory keyset streaming (plain rows avoid Postgres json_agg OOM)
 app.get('/api/product-listings', async (req, res) => {
-  const BATCH_SIZE = 50000;
+  const BATCH_SIZE = 20000;
   let clientAborted = false;
   res.on('close', () => {
     if (!res.writableEnded) {
@@ -154,37 +154,30 @@ app.get('/api/product-listings', async (req, res) => {
   let headersSent = false;
   try {
     let lastSno = 0;
-    let isFirstBatch = true;
+    let isFirstRow = true;
 
     while (!clientAborted) {
       const result = await pool.query(
-        `WITH batch AS (
-           SELECT
-             s_no,
-             rank_num,
-             TRIM(source_chain) AS source_chain,
-             title,
-             brand,
-             category,
-             rating_of_5,
-             price,
-             original_price,
-             TRIM(availability) AS availability,
-             discount,
-             TRIM(pincode) AS pincode,
-             city,
-             scrape_date,
-             product
-           FROM public.raw_data
-           WHERE s_no > $1
-           ORDER BY s_no ASC
-           LIMIT $2
-         )
-         SELECT
-           MAX(s_no) AS last_sno,
-           COUNT(*)::int AS row_count,
-           json_agg(batch)::text AS batch_json
-         FROM batch`,
+        `SELECT
+           s_no,
+           rank_num,
+           TRIM(source_chain) AS source_chain,
+           title,
+           brand,
+           category,
+           rating_of_5,
+           price,
+           original_price,
+           TRIM(availability) AS availability,
+           discount,
+           TRIM(pincode) AS pincode,
+           city,
+           scrape_date,
+           product
+         FROM public.raw_data
+         WHERE s_no > $1
+         ORDER BY s_no ASC
+         LIMIT $2`,
         [lastSno, BATCH_SIZE]
       );
 
@@ -195,16 +188,14 @@ app.get('/api/product-listings', async (req, res) => {
         headersSent = true;
       }
 
-      const row = result.rows[0];
-      if (!row || !row.row_count || !row.batch_json) {
+      if (result.rows.length === 0) {
         break;
       }
 
-      lastSno = row.last_sno;
-      // Strip outer '[' and ']' from PostgreSQL json_agg array so batches concatenate cleanly
-      const innerJson = row.batch_json.slice(1, -1);
-      const chunk = isFirstBatch ? innerJson : `,${innerJson}`;
-      isFirstBatch = false;
+      lastSno = result.rows[result.rows.length - 1].s_no;
+      const serialized = result.rows.map((row) => JSON.stringify(row)).join(',');
+      const chunk = isFirstRow ? serialized : `,${serialized}`;
+      isFirstRow = false;
 
       if (!res.write(chunk)) {
         await new Promise((resolve) => {
@@ -218,7 +209,7 @@ app.get('/api/product-listings', async (req, res) => {
         });
       }
 
-      if (row.row_count < BATCH_SIZE) {
+      if (result.rows.length < BATCH_SIZE) {
         break;
       }
     }
@@ -248,7 +239,7 @@ app.get('/api/distinct-titles', async (req, res) => {
 
     const result = await pool.query('SELECT DISTINCT LOWER(title) AS title FROM public.raw_data ORDER BY title ASC');
     const titles = result.rows.map(row => row.title).filter(Boolean);
-    setCached('distinct-titles', titles, 60 * 1000);
+    setCached('distinct-titles', titles, 600 * 1000);
     res.set('X-Cache-Status', 'MISS');
     res.json(titles);
   } catch (error) {
@@ -269,7 +260,7 @@ app.get('/api/distinct-brands', async (req, res) => {
 
     const result = await pool.query('SELECT DISTINCT LOWER(brand) AS brand FROM public.raw_data ORDER BY brand ASC');
     const brands = result.rows.map(row => row.brand).filter(Boolean);
-    setCached('distinct-brands', brands, 60 * 1000);
+    setCached('distinct-brands', brands, 600 * 1000);
     res.set('X-Cache-Status', 'MISS');
     res.json(brands);
   } catch (error) {
@@ -339,24 +330,21 @@ app.get('/api/avg-search-rank', async (req, res) => {
   }
 });
 
-// Background cache pre-warming on server startup
+// Background cache pre-warming on server startup (run sequentially to keep DB memory low)
 async function warmCache() {
   try {
     console.log('⚡ Pre-warming database query cache in background...');
-    const [kpis, banners, titles, brands] = await Promise.all([
-      pool.query(`
-        SELECT 
-          AVG(price) AS avg_price,
-          AVG(discount) AS avg_discount,
-          ROUND(COUNT(*) FILTER (WHERE TRIM(LOWER(availability)) = 'yes') * 100.0 / NULLIF(COUNT(*), 0), 2) AS availability_percentage,
-          AVG(rank_num) AS avg_rank
-        FROM public.raw_data
-      `),
-      pool.query('SELECT * FROM banner_data ORDER BY s_no ASC'),
-      pool.query('SELECT DISTINCT LOWER(title) AS title FROM public.raw_data ORDER BY title ASC'),
-      pool.query('SELECT DISTINCT LOWER(brand) AS brand FROM public.raw_data ORDER BY brand ASC')
-    ]);
+    const banners = await pool.query('SELECT * FROM banner_data ORDER BY s_no ASC');
+    setCached('banner-ads', banners.rows, 45 * 1000);
 
+    const kpis = await pool.query(`
+      SELECT 
+        AVG(price) AS avg_price,
+        AVG(discount) AS avg_discount,
+        ROUND(COUNT(*) FILTER (WHERE TRIM(LOWER(availability)) = 'yes') * 100.0 / NULLIF(COUNT(*), 0), 2) AS availability_percentage,
+        AVG(rank_num) AS avg_rank
+      FROM public.raw_data
+    `);
     const row = kpis.rows[0] || {};
     setCached('kpis', {
       avgPrice: row.avg_price ? Math.round(parseFloat(row.avg_price)) : 0,
@@ -365,9 +353,12 @@ async function warmCache() {
       avgSearchRank: row.avg_rank ? Math.round(parseFloat(row.avg_rank)) : 0
     }, 45 * 1000);
 
-    setCached('banner-ads', banners.rows, 45 * 1000);
-    setCached('distinct-titles', titles.rows.map(r => r.title).filter(Boolean), 90 * 1000);
-    setCached('distinct-brands', brands.rows.map(r => r.brand).filter(Boolean), 90 * 1000);
+    const titles = await pool.query('SELECT DISTINCT LOWER(title) AS title FROM public.raw_data ORDER BY title ASC');
+    setCached('distinct-titles', titles.rows.map(r => r.title).filter(Boolean), 600 * 1000);
+
+    const brands = await pool.query('SELECT DISTINCT LOWER(brand) AS brand FROM public.raw_data ORDER BY brand ASC');
+    setCached('distinct-brands', brands.rows.map(r => r.brand).filter(Boolean), 600 * 1000);
+
     console.log('✅ Query cache pre-warmed successfully.');
   } catch (err) {
     console.warn('⚠️ Cache pre-warming note:', err.message);
