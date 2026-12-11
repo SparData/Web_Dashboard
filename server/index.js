@@ -12,9 +12,15 @@ const PORT = process.env.PORT || 5000;
 // Enable HTTP gzip/deflate compression for up to 80% smaller network transfers
 app.use(compression());
 
-// Enable CORS so the React app can request this API
+// Enable CORS so the React app (including Netlify deployments) can request this API
 app.use(cors());
 app.use(express.json());
+
+// Prevent browser/CDN caching on API routes so live refreshes always reach backend & PostgreSQL
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  next();
+});
 
 // In-memory TTL cache for high-efficiency response serving
 const cache = new Map();
@@ -47,7 +53,7 @@ app.get('/api/health', (req, res) => {
   res.json({ 
     status: 'healthy', 
     timestamp: new Date().toISOString(),
-    database: process.env.DB_DATABASE, 
+    database: process.env.DB_DATABASE || 'PostgreSQL (DATABASE_URL)', 
     cachedKeys: Array.from(cache.keys()),
     defaultTtlSeconds: DEFAULT_TTL_MS / 1000
   });

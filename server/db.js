@@ -13,12 +13,24 @@ const { Pool } = pg;
 // Set pg type parser for DATE (OID 1082) to return raw string instead of local Date object
 pg.types.setTypeParser(1082, (val) => val);
 
+const isLocalHost = !process.env.DB_HOST || process.env.DB_HOST === 'localhost' || process.env.DB_HOST === '127.0.0.1';
+const useSsl = process.env.DB_SSL === 'true' || (Boolean(process.env.DATABASE_URL) && process.env.DB_SSL !== 'false') || (!isLocalHost && process.env.DB_SSL !== 'false');
+
+const poolConfig = process.env.DATABASE_URL
+  ? {
+      connectionString: process.env.DATABASE_URL,
+    }
+  : {
+      user: process.env.DB_USER,
+      host: process.env.DB_HOST,
+      database: process.env.DB_DATABASE,
+      password: String(process.env.DB_PASSWORD || ''),
+      port: parseInt(process.env.DB_PORT || '5432', 10),
+    };
+
 const pool = new Pool({
-  user: process.env.DB_USER,
-  host: process.env.DB_HOST,
-  database: process.env.DB_DATABASE,
-  password: String(process.env.DB_PASSWORD || ''),
-  port: parseInt(process.env.DB_PORT || '5432', 10),
+  ...poolConfig,
+  ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
   max: 20, // Maximum number of connection clients in pool
   idleTimeoutMillis: 30000, // Close idle clients after 30s
   connectionTimeoutMillis: 5000, // Return an error after 5s if connection cannot be established
@@ -29,7 +41,7 @@ pool.query('SELECT NOW()', (err, res) => {
   if (err) {
     console.error('❌ Error connecting to the database:', err.stack);
   } else {
-    console.log(`✅ Successfully connected to database: ${process.env.DB_DATABASE} at ${res.rows[0].now}`);
+    console.log(`✅ Successfully connected to database: ${process.env.DB_DATABASE || 'PostgreSQL (DATABASE_URL)'} at ${res.rows[0].now}`);
   }
 });
 

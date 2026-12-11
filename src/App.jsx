@@ -10,6 +10,9 @@ const AvailabilityAnalysis = lazy(() => import('./pages/AvailabilityAnalysis'));
 const ProductInsights = lazy(() => import('./pages/ProductInsights'));
 const Login = lazy(() => import('./pages/Login'));
 
+// Backend API base URL (configurable via VITE_API_URL for cloud deployments)
+const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
+
 // Top-level date formatter utility
 function formatDateStr(dateVal) {
   if (!dateVal) return '';
@@ -96,11 +99,11 @@ export default function App() {
 
       const queryParam = forceRefresh ? `?refresh=1&_t=${Date.now()}` : '';
       const [adsRes, productsRes, distinctTitlesRes, distinctBrandsRes, kpisRes] = await Promise.all([
-        fetch(`http://localhost:5000/api/banner-ads${queryParam}`),
-        fetch(`http://localhost:5000/api/product-listings${queryParam}`),
-        fetch(`http://localhost:5000/api/distinct-titles${queryParam}`),
-        fetch(`http://localhost:5000/api/distinct-brands${queryParam}`),
-        fetch(`http://localhost:5000/api/kpis${queryParam}`)
+        fetch(`${API_BASE_URL}/api/banner-ads${queryParam}`),
+        fetch(`${API_BASE_URL}/api/product-listings${queryParam}`),
+        fetch(`${API_BASE_URL}/api/distinct-titles${queryParam}`),
+        fetch(`${API_BASE_URL}/api/distinct-brands${queryParam}`),
+        fetch(`${API_BASE_URL}/api/kpis${queryParam}`)
       ]);
 
       if (!adsRes.ok || !productsRes.ok || !distinctTitlesRes.ok || !distinctBrandsRes.ok || !kpisRes.ok) {
@@ -666,7 +669,7 @@ export default function App() {
                   Connecting DB...
                 </span>
               ) : (
-                <span className="badge danger" style={{ fontSize: '0.75rem', padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: '6px' }} title="Backend server at http://localhost:5000 is not reachable">
+                <span className="badge danger" style={{ fontSize: '0.75rem', padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: '6px' }} title={`Backend server at ${API_BASE_URL} is not reachable`}>
                   <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#ef4444', display: 'inline-block' }} />
                   Offline (Demo Mode)
                 </span>
