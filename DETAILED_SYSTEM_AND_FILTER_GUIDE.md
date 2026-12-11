@@ -35,6 +35,7 @@
 4. [KPI Cards & Metrics Grid (`MetricsGrid.jsx`)](#4-kpi-cards--metrics-grid-metricsgridjsx)
 5. [Data Tables Architecture & Badge Logic](#5-data-tables-architecture--badge-logic)
 6. [Developer Change Recipes (Future Modifications Cookbook)](#6-developer-change-recipes-future-modifications-cookbook)
+7. [Quick Reference Map: Filters, Access Control, Queries, Commands & Credentials](#7-quick-reference-map-filters-access-control-queries-commands--credentials)
 
 ---
 
@@ -424,6 +425,122 @@ const renderRateBadge = (cellData) => {
   // ...
 }
 ```
+
+---
+
+## 7. Quick Reference Map: Filters, Access Control, Queries, Commands & Credentials
+
+### 7.1. Master Quick Reference Map (Code Locations)
+| Feature / Calculation | File / Component | Primary Lines | What Exists There |
+| :--- | :--- | :--- | :--- |
+| **All Top KPI Cards (Price, Discount, In-Stock %, Out-of-Stock %)** | `src/App.jsx` | L378–L528 | Single-pass KPI computation (`stats` `useMemo`) over `filteredProductListings` |
+| **Share of Search %, Category Price & Discount Aggregations** | `src/pages/DashboardOverview.jsx` | L23–L990 | 6 ECharts options (`shareOfSearchOption`, `avgRatingOption`, `avgPriceOption`, `avgDiscountOption`, `positionChartOption`, `adsSosOption`) |
+| **Blinkit vs Zepto City Availability Rates & Daily Trend Lines** | `src/pages/AvailabilityAnalysis.jsx` | L36–L540 | 3 ECharts options (`availabilityByRetailerOption`, `availabilityByCityOption`, `availabilityTrendsOption`) |
+| **Store-Level Dark Store Availability % (Final Column)** | `src/components/SkuAvailabilityTable.jsx` | L107–L134, L257–L350 | Row filtering (`selectedCategory`, `selectedBrand`, `selectedChain`, `searchQuery`) + Total Availability column |
+| **Brand Best Rank & Average Search Rank** | `src/components/BrandSearchRankTable.jsx` | L43–L151, L262–L320 | Date slicing, `best`/`avg` rank calculation, and top-brand rank trend chart |
+| **Brand-wise Daily Availability Rate %** | `src/components/BrandAvailabilityTable.jsx` | L42–L152, L254 | Date slicing, daily brand availability `%`, and `No Product Found` badge logic |
+| **Global Filters UI (Controls & Reset)** | `src/components/Filters.jsx` | L4–L277 | 6 global filter controls (`Start Date`, `End Date`, `City/Pincode`, `Brand`, `Category`, `Retailer`, `Search Keyword`) + `Clear Filters` |
+| **Global Filters Logic (Dynamic Options & Dataset Filtering)** | `src/App.jsx` | L48–L62, L253–L376 | `filters` state, faceted `availableOptions`, `filteredBannerAds`, `filteredProductListings` |
+| **Table-Specific Filters & Search** | `src/components/DataTable.jsx`, `BrandSearchRankTable.jsx`, `BrandAvailabilityTable.jsx`, `SkuAvailabilityTable.jsx` | Various | Local date range slicers, preset buttons (`Last 3/5/7 Days`), search inputs, category/brand/chain selectors |
+| **Email & Role-Based Access Code (Login & Permissions)** | `src/pages/Login.jsx`, `src/App.jsx` | `Login.jsx` L23–L40; `App.jsx` L264, L328, L351, L476, L532, L615–L636 | User lookup table (`users`), password check, `localStorage` session (`dashboard_user`), `brandLimit` data filtering, `dashboardId` tab visibility |
+| **SQL Query Calculations & API Endpoints** | `server/index.js`, `server/db.js` | `server/index.js` L46–L280; `server/db.js` L16–L46 | PostgreSQL pool connection, `/api/kpis` SQL aggregation, `/api/banner-ads`, `/api/product-listings`, `/api/distinct-titles`, `/api/distinct-brands`, TTL cache & pre-warming |
+
+---
+
+### 7.2. Where Filters Code Exists
+1. **Global Filter Bar UI (`src/components/Filters.jsx`, L4–L277):**
+   - Renders `Start Date`, `End Date`, `City, Pincode`, `Brand`, `Category`, `Retailer` (`source_chain`), and `Search Keyword` (`product`) controls, plus individual clear (`X`) buttons and `Clear Filters` (`handleResetAll`, L19–L29).
+2. **Global Filter State & Faceted Engine (`src/App.jsx`, L48–L62 & L253–L376):**
+   - `filters` state initialized on L48–L56.
+   - `availableOptions` (`useMemo`, L253–L324) computes valid dropdown options dynamically in one loop based on other active filters.
+   - `filteredBannerAds` (`useMemo`, L327–L345) and `filteredProductListings` (`useMemo`, L347–L376) apply both active filters and the logged-in user's `brandLimit`.
+3. **Component-Level Filters:**
+   - **SKU Table (`src/components/SkuAvailabilityTable.jsx`, L144–L301):** Category tabs (`Atta`, `Biscuits`, `Edible Oil`, `Noodles`), Brand dropdown (with `All`), Chain selector (`All`, `Blinkit`, `Zepto`), SKU/City/Pincode search box.
+   - **Brand Search Rank (`src/components/BrandSearchRankTable.jsx`, L38–L61, L154–L222):** Start/End date slicers, `All Dates` / `Last 3 Days` / `Last 5 Days` / `Last 7 Days` presets, `Best Rank` vs `Avg Rank` toggle, brand search.
+   - **Brand Availability (`src/components/BrandAvailabilityTable.jsx`, L37–L60, L155–L218):** Start/End date slicers, preset day buttons, brand search.
+   - **Generic Data Table (`src/components/DataTable.jsx`, L43–L180):** Text search, keyword dropdown filter, start/end date filter.
+
+---
+
+### 7.3. Where Email / Role-Based Access Control Code Exists
+1. **User Accounts & Authentication (`src/pages/Login.jsx`, L23–L42):**
+   - Defines allowed usernames/emails, assigns `role`, `dashboardId` (`'full'`, `'ads-focus'`, `'catalog-focus'`), and optional `brandLimit`.
+2. **Session Persistence (`src/App.jsx`, L39–L46 & L538–L551):**
+   - Reads/writes `localStorage.getItem('dashboard_user')` in `handleLogin` / `handleLogout`.
+3. **Data Isolation by `brandLimit` (`src/App.jsx`, L264, L328, L351, L476):**
+   - When a user has `brandLimit` (e.g. `Gulab` or `Jivo`), all filter options, `filteredBannerAds`, `filteredProductListings`, and `stats.totalBrands` restrict visible data strictly to that brand.
+4. **Tab / Page Access Control by `dashboardId` (`src/App.jsx`, L532 & L615–L636):**
+   - `Overall Insights`: Visible to all logged-in users (`L607`).
+   - `Availability` tab (`ads`): Shown only when `user.dashboardId === 'full' || user.dashboardId === 'ads-focus'` (`L615`).
+   - `SKU Specific Data` tab (`products`): Shown only when `user.dashboardId === 'full' || user.dashboardId === 'catalog-focus'` (`L626`).
+   - KPI click navigation to `products` tab also checks `dashboardId` (`L532`).
+
+---
+
+### 7.4. Where Query Calculation Code Exists (Backend SQL & API)
+All database queries and server-side SQL calculations live in **`server/index.js`** using the PostgreSQL connection pool from **`server/db.js`**:
+
+| Endpoint / Function | Location | SQL Query & Purpose |
+| :--- | :--- | :--- |
+| **`pool` Connection & SSL** | `server/db.js` L16–L46 | Connects via `DATABASE_URL` or `DB_HOST`/`DB_USER`/`DB_DATABASE`/`DB_PASSWORD`/`DB_PORT` with automatic cloud SSL support |
+| **`GET /api/health`** | `server/index.js` L46–L54 | Health check returning server timestamp, DB name, and cached keys |
+| **`POST /api/cache/clear`** | `server/index.js` L57–L60 | Clears the in-memory 30s TTL cache (`cache.clear()`) |
+| **`GET /api/kpis`** | `server/index.js` L63–L96 | Consolidated SQL calculation: `AVG(price)`, `AVG(discount)`, `ROUND(COUNT(*) FILTER (WHERE TRIM(LOWER(availability)) = 'yes') * 100.0 / NULLIF(COUNT(*), 0), 2)`, `AVG(rank_num)` from `public.raw_data` |
+| **`GET /api/banner-ads`** | `server/index.js` L99–L116 | Fetches all rows: `SELECT * FROM banner_data ORDER BY s_no ASC` |
+| **`GET /api/product-listings`** | `server/index.js` L119–L136 | Fetches all rows: `SELECT * FROM raw_data ORDER BY s_no ASC` |
+| **`GET /api/distinct-titles`** | `server/index.js` L139–L157 | Fetches unique titles: `SELECT DISTINCT LOWER(title) AS title FROM public.raw_data ORDER BY title ASC` |
+| **`GET /api/distinct-brands`** | `server/index.js` L160–L178 | Fetches unique brands: `SELECT DISTINCT LOWER(brand) AS brand FROM public.raw_data ORDER BY brand ASC` |
+| **Legacy KPI Endpoints** | `server/index.js` L181–L239 | `/api/avg-price`, `/api/avg-discount`, `/api/availability-percentage`, `/api/avg-search-rank` |
+| **`warmCache()`** | `server/index.js` L242–L274 | Pre-warms SQL query results in memory immediately when Express starts |
+
+---
+
+### 7.5. All Important Commands & Their Uses
+
+#### Root Project Commands (`d:\Web Dashboard\package.json`)
+| Command | Use / What It Does |
+| :--- | :--- |
+| `npm install` | Installs all frontend React, Vite, ECharts, and Lucide dependencies |
+| `npm run dev` | Starts the Vite frontend development server on `http://localhost:5173` |
+| `npm run server` | Starts the Express backend API server (`node server/index.js`) on port `5000` |
+| `npm run server:dev` | Starts the Express backend with auto-restart (`node --watch server/index.js`) |
+| `npm run build` | Compiles the production frontend bundle into `dist/` for Netlify/static hosting |
+| `npm run preview` | Previews the built production `dist/` bundle locally |
+| `npm run lint` | Runs `oxlint` across source files to check for code warnings and errors |
+
+#### Backend & Database Commands
+| Command | Use / What It Does |
+| :--- | :--- |
+| `npm install --prefix server` *(or `cd server && npm install`)* | Installs Express, PostgreSQL (`pg`), CORS, dotenv, and compression packages |
+| `npm start --prefix server` | Starts backend API (`node index.js`) from `server/` |
+| `npm run dev --prefix server` | Starts backend API with `nodemon` auto-reload |
+| `pg_restore -U postgres -d Analytics_DB database_backup.dump` | Restores the PostgreSQL backup dump into `Analytics_DB` |
+
+---
+
+### 7.6. IDs, Emails & Passwords
+
+#### Dashboard Login Accounts (`src/pages/Login.jsx`, L23–L37)
+> **Shared Login Password for all demo accounts:** `password`
+
+| Login ID / Username | Email Access | Assigned Role | `dashboardId` (Tabs Visible) | `brandLimit` (Data Scope) |
+| :--- | :--- | :--- | :--- | :--- |
+| `admin` | `admin@bi.com` | Administrator | `full` (Overall Insights, Availability, SKU Specific Data) | Unfiltered (All Brands) |
+| `client1` | `client1@bi.com` | Client 1 (Ad Focus) | `ads-focus` (Overall Insights, Availability) | `Gulab` only |
+| `client2` | `client2@bi.com` | Client 2 (Catalog Focus) | `catalog-focus` (Overall Insights, SKU Specific Data) | `Jivo` only |
+| `client3` | `client3@bi.com` | Client 3 (Executive) | `full` (Overall Insights, Availability, SKU Specific Data) | Unfiltered (All Brands) |
+
+*(Note: Both the short ID like `admin` and full email like `admin@bi.com` work in the User Name field.)*
+
+#### Local PostgreSQL Database Credentials (`server/.env`)
+| Key | Value | Purpose |
+| :--- | :--- | :--- |
+| `PORT` | `5000` | Backend API listening port |
+| `DB_HOST` | `localhost` | Local PostgreSQL host |
+| `DB_PORT` | `5432` | PostgreSQL port |
+| `DB_DATABASE` | `Analytics_DB` | Target PostgreSQL database name |
+| `DB_USER` | `postgres` | PostgreSQL username |
+| `DB_PASSWORD` | `Tanya@15` | Local PostgreSQL password (stored in `server/.env`) |
 
 ---
 *Manual compiled for incoming software engineers, product owners, and data teams.*

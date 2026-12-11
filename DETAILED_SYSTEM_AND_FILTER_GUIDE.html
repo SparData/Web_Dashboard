@@ -230,6 +230,7 @@
 <p>4. <a href="#4-kpi-cards--metrics-grid-metricsgridjsx">KPI Cards &amp; Metrics Grid (<code>MetricsGrid.jsx</code>)</a></p>
 <p>5. <a href="#5-data-tables-architecture--badge-logic">Data Tables Architecture &amp; Badge Logic</a></p>
 <p>6. <a href="#6-developer-change-recipes-future-modifications-cookbook">Developer Change Recipes (Future Modifications Cookbook)</a></p>
+<p>7. <a href="#7-quick-reference-map-filters-access-control-queries-commands--credentials">Quick Reference Map: Filters, Access Control, Queries, Commands &amp; Credentials</a></p>
 <hr />
 <h2 id="1-architecture-overview--component-registry">1. Architecture Overview &amp; Component Registry</h2>
 <p>The dashboard is structured into 3 primary view tabs accessible via the left navigation drawer:</p>
@@ -734,6 +735,329 @@ color: [&#x27;#002f6c&#x27;, &#x27;#0284c7&#x27;, &#x27;#10b981&#x27;, &#x27;#f5
   }
   // ...
 }</code></pre>
+<hr />
+<h2 id="7-quick-reference-map-filters-access-control-queries-commands--credentials">7. Quick Reference Map: Filters, Access Control, Queries, Commands &amp; Credentials</h2>
+<h3 id="71-master-quick-reference-map-code-locations">7.1. Master Quick Reference Map (Code Locations)</h3>
+<div class="table-container"><table>
+<thead><tr>
+<th>Feature / Calculation</th>
+<th>File / Component</th>
+<th>Primary Lines</th>
+<th>What Exists There</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>All Top KPI Cards (Price, Discount, In-Stock %, Out-of-Stock %)</strong></td>
+<td><code>src/App.jsx</code></td>
+<td>L378–L528</td>
+<td>Single-pass KPI computation (<code>stats</code> <code>useMemo</code>) over <code>filteredProductListings</code></td>
+</tr>
+<tr>
+<td><strong>Share of Search %, Category Price &amp; Discount Aggregations</strong></td>
+<td><code>src/pages/DashboardOverview.jsx</code></td>
+<td>L23–L990</td>
+<td>6 ECharts options (<code>shareOfSearchOption</code>, <code>avgRatingOption</code>, <code>avgPriceOption</code>, <code>avgDiscountOption</code>, <code>positionChartOption</code>, <code>adsSosOption</code>)</td>
+</tr>
+<tr>
+<td><strong>Blinkit vs Zepto City Availability Rates &amp; Daily Trend Lines</strong></td>
+<td><code>src/pages/AvailabilityAnalysis.jsx</code></td>
+<td>L36–L540</td>
+<td>3 ECharts options (<code>availabilityByRetailerOption</code>, <code>availabilityByCityOption</code>, <code>availabilityTrendsOption</code>)</td>
+</tr>
+<tr>
+<td><strong>Store-Level Dark Store Availability % (Final Column)</strong></td>
+<td><code>src/components/SkuAvailabilityTable.jsx</code></td>
+<td>L107–L134, L257–L350</td>
+<td>Row filtering (<code>selectedCategory</code>, <code>selectedBrand</code>, <code>selectedChain</code>, <code>searchQuery</code>) + Total Availability column</td>
+</tr>
+<tr>
+<td><strong>Brand Best Rank &amp; Average Search Rank</strong></td>
+<td><code>src/components/BrandSearchRankTable.jsx</code></td>
+<td>L43–L151, L262–L320</td>
+<td>Date slicing, <code>best</code>/<code>avg</code> rank calculation, and top-brand rank trend chart</td>
+</tr>
+<tr>
+<td><strong>Brand-wise Daily Availability Rate %</strong></td>
+<td><code>src/components/BrandAvailabilityTable.jsx</code></td>
+<td>L42–L152, L254</td>
+<td>Date slicing, daily brand availability <code>%</code>, and <code>No Product Found</code> badge logic</td>
+</tr>
+<tr>
+<td><strong>Global Filters UI (Controls &amp; Reset)</strong></td>
+<td><code>src/components/Filters.jsx</code></td>
+<td>L4–L277</td>
+<td>6 global filter controls (<code>Start Date</code>, <code>End Date</code>, <code>City/Pincode</code>, <code>Brand</code>, <code>Category</code>, <code>Retailer</code>, <code>Search Keyword</code>) + <code>Clear Filters</code></td>
+</tr>
+<tr>
+<td><strong>Global Filters Logic (Dynamic Options &amp; Dataset Filtering)</strong></td>
+<td><code>src/App.jsx</code></td>
+<td>L48–L62, L253–L376</td>
+<td><code>filters</code> state, faceted <code>availableOptions</code>, <code>filteredBannerAds</code>, <code>filteredProductListings</code></td>
+</tr>
+<tr>
+<td><strong>Table-Specific Filters &amp; Search</strong></td>
+<td><code>src/components/DataTable.jsx</code>, <code>BrandSearchRankTable.jsx</code>, <code>BrandAvailabilityTable.jsx</code>, <code>SkuAvailabilityTable.jsx</code></td>
+<td>Various</td>
+<td>Local date range slicers, preset buttons (<code>Last 3/5/7 Days</code>), search inputs, category/brand/chain selectors</td>
+</tr>
+<tr>
+<td><strong>Email &amp; Role-Based Access Code (Login &amp; Permissions)</strong></td>
+<td><code>src/pages/Login.jsx</code>, <code>src/App.jsx</code></td>
+<td><code>Login.jsx</code> L23–L40; <code>App.jsx</code> L264, L328, L351, L476, L532, L615–L636</td>
+<td>User lookup table (<code>users</code>), password check, <code>localStorage</code> session (<code>dashboard_user</code>), <code>brandLimit</code> data filtering, <code>dashboardId</code> tab visibility</td>
+</tr>
+<tr>
+<td><strong>SQL Query Calculations &amp; API Endpoints</strong></td>
+<td><code>server/index.js</code>, <code>server/db.js</code></td>
+<td><code>server/index.js</code> L46–L280; <code>server/db.js</code> L16–L46</td>
+<td>PostgreSQL pool connection, <code>/api/kpis</code> SQL aggregation, <code>/api/banner-ads</code>, <code>/api/product-listings</code>, <code>/api/distinct-titles</code>, <code>/api/distinct-brands</code>, TTL cache &amp; pre-warming</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h3 id="72-where-filters-code-exists">7.2. Where Filters Code Exists</h3>
+<p>1. <strong>Global Filter Bar UI (<code>src/components/Filters.jsx</code>, L4–L277):</strong></p>
+<ul>
+<li>Renders <code>Start Date</code>, <code>End Date</code>, <code>City, Pincode</code>, <code>Brand</code>, <code>Category</code>, <code>Retailer</code> (<code>source_chain</code>), and <code>Search Keyword</code> (<code>product</code>) controls, plus individual clear (<code>X</code>) buttons and <code>Clear Filters</code> (<code>handleResetAll</code>, L19–L29).</li>
+</ul>
+<p>2. <strong>Global Filter State &amp; Faceted Engine (<code>src/App.jsx</code>, L48–L62 &amp; L253–L376):</strong></p>
+<ul>
+<li><code>filters</code> state initialized on L48–L56.</li>
+<li><code>availableOptions</code> (<code>useMemo</code>, L253–L324) computes valid dropdown options dynamically in one loop based on other active filters.</li>
+<li><code>filteredBannerAds</code> (<code>useMemo</code>, L327–L345) and <code>filteredProductListings</code> (<code>useMemo</code>, L347–L376) apply both active filters and the logged-in user&#x27;s <code>brandLimit</code>.</li>
+</ul>
+<p>3. <strong>Component-Level Filters:</strong></p>
+<ul>
+<li><strong>SKU Table (<code>src/components/SkuAvailabilityTable.jsx</code>, L144–L301):</strong> Category tabs (<code>Atta</code>, <code>Biscuits</code>, <code>Edible Oil</code>, <code>Noodles</code>), Brand dropdown (with <code>All</code>), Chain selector (<code>All</code>, <code>Blinkit</code>, <code>Zepto</code>), SKU/City/Pincode search box.</li>
+<li><strong>Brand Search Rank (<code>src/components/BrandSearchRankTable.jsx</code>, L38–L61, L154–L222):</strong> Start/End date slicers, <code>All Dates</code> / <code>Last 3 Days</code> / <code>Last 5 Days</code> / <code>Last 7 Days</code> presets, <code>Best Rank</code> vs <code>Avg Rank</code> toggle, brand search.</li>
+<li><strong>Brand Availability (<code>src/components/BrandAvailabilityTable.jsx</code>, L37–L60, L155–L218):</strong> Start/End date slicers, preset day buttons, brand search.</li>
+<li><strong>Generic Data Table (<code>src/components/DataTable.jsx</code>, L43–L180):</strong> Text search, keyword dropdown filter, start/end date filter.</li>
+</ul>
+<hr />
+<h3 id="73-where-email--role-based-access-control-code-exists">7.3. Where Email / Role-Based Access Control Code Exists</h3>
+<p>1. <strong>User Accounts &amp; Authentication (<code>src/pages/Login.jsx</code>, L23–L42):</strong></p>
+<ul>
+<li>Defines allowed usernames/emails, assigns <code>role</code>, <code>dashboardId</code> (<code>&#x27;full&#x27;</code>, <code>&#x27;ads-focus&#x27;</code>, <code>&#x27;catalog-focus&#x27;</code>), and optional <code>brandLimit</code>.</li>
+</ul>
+<p>2. <strong>Session Persistence (<code>src/App.jsx</code>, L39–L46 &amp; L538–L551):</strong></p>
+<ul>
+<li>Reads/writes <code>localStorage.getItem(&#x27;dashboard_user&#x27;)</code> in <code>handleLogin</code> / <code>handleLogout</code>.</li>
+</ul>
+<p>3. <strong>Data Isolation by <code>brandLimit</code> (<code>src/App.jsx</code>, L264, L328, L351, L476):</strong></p>
+<ul>
+<li>When a user has <code>brandLimit</code> (e.g. <code>Gulab</code> or <code>Jivo</code>), all filter options, <code>filteredBannerAds</code>, <code>filteredProductListings</code>, and <code>stats.totalBrands</code> restrict visible data strictly to that brand.</li>
+</ul>
+<p>4. <strong>Tab / Page Access Control by <code>dashboardId</code> (<code>src/App.jsx</code>, L532 &amp; L615–L636):</strong></p>
+<ul>
+<li><code>Overall Insights</code>: Visible to all logged-in users (<code>L607</code>).</li>
+<li><code>Availability</code> tab (<code>ads</code>): Shown only when <code>user.dashboardId === &#x27;full&#x27; || user.dashboardId === &#x27;ads-focus&#x27;</code> (<code>L615</code>).</li>
+<li><code>SKU Specific Data</code> tab (<code>products</code>): Shown only when <code>user.dashboardId === &#x27;full&#x27; || user.dashboardId === &#x27;catalog-focus&#x27;</code> (<code>L626</code>).</li>
+<li>KPI click navigation to <code>products</code> tab also checks <code>dashboardId</code> (<code>L532</code>).</li>
+</ul>
+<hr />
+<h3 id="74-where-query-calculation-code-exists-backend-sql--api">7.4. Where Query Calculation Code Exists (Backend SQL &amp; API)</h3>
+<p>All database queries and server-side SQL calculations live in <strong><code>server/index.js</code></strong> using the PostgreSQL connection pool from <strong><code>server/db.js</code></strong>:</p>
+<div class="table-container"><table>
+<thead><tr>
+<th>Endpoint / Function</th>
+<th>Location</th>
+<th>SQL Query &amp; Purpose</th>
+</tr></thead><tbody>
+<tr>
+<td><strong><code>pool</code> Connection &amp; SSL</strong></td>
+<td><code>server/db.js</code> L16–L46</td>
+<td>Connects via <code>DATABASE_URL</code> or <code>DB_HOST</code>/<code>DB_USER</code>/<code>DB_DATABASE</code>/<code>DB_PASSWORD</code>/<code>DB_PORT</code> with automatic cloud SSL support</td>
+</tr>
+<tr>
+<td><strong><code>GET /api/health</code></strong></td>
+<td><code>server/index.js</code> L46–L54</td>
+<td>Health check returning server timestamp, DB name, and cached keys</td>
+</tr>
+<tr>
+<td><strong><code>POST /api/cache/clear</code></strong></td>
+<td><code>server/index.js</code> L57–L60</td>
+<td>Clears the in-memory 30s TTL cache (<code>cache.clear()</code>)</td>
+</tr>
+<tr>
+<td><strong><code>GET /api/kpis</code></strong></td>
+<td><code>server/index.js</code> L63–L96</td>
+<td>Consolidated SQL calculation: <code>AVG(price)</code>, <code>AVG(discount)</code>, <code>ROUND(COUNT(<em>) FILTER (WHERE TRIM(LOWER(availability)) = &#x27;yes&#x27;) </em> 100.0 / NULLIF(COUNT(*), 0), 2)</code>, <code>AVG(rank_num)</code> from <code>public.raw_data</code></td>
+</tr>
+<tr>
+<td><strong><code>GET /api/banner-ads</code></strong></td>
+<td><code>server/index.js</code> L99–L116</td>
+<td>Fetches all rows: <code>SELECT * FROM banner_data ORDER BY s_no ASC</code></td>
+</tr>
+<tr>
+<td><strong><code>GET /api/product-listings</code></strong></td>
+<td><code>server/index.js</code> L119–L136</td>
+<td>Fetches all rows: <code>SELECT * FROM raw_data ORDER BY s_no ASC</code></td>
+</tr>
+<tr>
+<td><strong><code>GET /api/distinct-titles</code></strong></td>
+<td><code>server/index.js</code> L139–L157</td>
+<td>Fetches unique titles: <code>SELECT DISTINCT LOWER(title) AS title FROM public.raw_data ORDER BY title ASC</code></td>
+</tr>
+<tr>
+<td><strong><code>GET /api/distinct-brands</code></strong></td>
+<td><code>server/index.js</code> L160–L178</td>
+<td>Fetches unique brands: <code>SELECT DISTINCT LOWER(brand) AS brand FROM public.raw_data ORDER BY brand ASC</code></td>
+</tr>
+<tr>
+<td><strong>Legacy KPI Endpoints</strong></td>
+<td><code>server/index.js</code> L181–L239</td>
+<td><code>/api/avg-price</code>, <code>/api/avg-discount</code>, <code>/api/availability-percentage</code>, <code>/api/avg-search-rank</code></td>
+</tr>
+<tr>
+<td><strong><code>warmCache()</code></strong></td>
+<td><code>server/index.js</code> L242–L274</td>
+<td>Pre-warms SQL query results in memory immediately when Express starts</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h3 id="75-all-important-commands--their-uses">7.5. All Important Commands &amp; Their Uses</h3>
+<h4 id="root-project-commands-dweb-dashboardpackagejson">Root Project Commands (<code>d:\Web Dashboard\package.json</code>)</h4>
+<div class="table-container"><table>
+<thead><tr>
+<th>Command</th>
+<th>Use / What It Does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>npm install</code></td>
+<td>Installs all frontend React, Vite, ECharts, and Lucide dependencies</td>
+</tr>
+<tr>
+<td><code>npm run dev</code></td>
+<td>Starts the Vite frontend development server on <code>http://localhost:5173</code></td>
+</tr>
+<tr>
+<td><code>npm run server</code></td>
+<td>Starts the Express backend API server (<code>node server/index.js</code>) on port <code>5000</code></td>
+</tr>
+<tr>
+<td><code>npm run server:dev</code></td>
+<td>Starts the Express backend with auto-restart (<code>node --watch server/index.js</code>)</td>
+</tr>
+<tr>
+<td><code>npm run build</code></td>
+<td>Compiles the production frontend bundle into <code>dist/</code> for Netlify/static hosting</td>
+</tr>
+<tr>
+<td><code>npm run preview</code></td>
+<td>Previews the built production <code>dist/</code> bundle locally</td>
+</tr>
+<tr>
+<td><code>npm run lint</code></td>
+<td>Runs <code>oxlint</code> across source files to check for code warnings and errors</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="backend--database-commands">Backend &amp; Database Commands</h4>
+<div class="table-container"><table>
+<thead><tr>
+<th>Command</th>
+<th>Use / What It Does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>npm install --prefix server</code> <em>(or <code>cd server &amp;&amp; npm install</code>)</em></td>
+<td>Installs Express, PostgreSQL (<code>pg</code>), CORS, dotenv, and compression packages</td>
+</tr>
+<tr>
+<td><code>npm start --prefix server</code></td>
+<td>Starts backend API (<code>node index.js</code>) from <code>server/</code></td>
+</tr>
+<tr>
+<td><code>npm run dev --prefix server</code></td>
+<td>Starts backend API with <code>nodemon</code> auto-reload</td>
+</tr>
+<tr>
+<td><code>pg_restore -U postgres -d Analytics_DB database_backup.dump</code></td>
+<td>Restores the PostgreSQL backup dump into <code>Analytics_DB</code></td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h3 id="76-ids-emails--passwords">7.6. IDs, Emails &amp; Passwords</h3>
+<h4 id="dashboard-login-accounts-srcpagesloginjsx-l23l37">Dashboard Login Accounts (<code>src/pages/Login.jsx</code>, L23–L37)</h4>
+<blockquote><strong>Shared Login Password for all demo accounts:</strong> <code>password</code></blockquote>
+<div class="table-container"><table>
+<thead><tr>
+<th>Login ID / Username</th>
+<th>Email Access</th>
+<th>Assigned Role</th>
+<th><code>dashboardId</code> (Tabs Visible)</th>
+<th><code>brandLimit</code> (Data Scope)</th>
+</tr></thead><tbody>
+<tr>
+<td><code>admin</code></td>
+<td><code>admin@bi.com</code></td>
+<td>Administrator</td>
+<td><code>full</code> (Overall Insights, Availability, SKU Specific Data)</td>
+<td>Unfiltered (All Brands)</td>
+</tr>
+<tr>
+<td><code>client1</code></td>
+<td><code>client1@bi.com</code></td>
+<td>Client 1 (Ad Focus)</td>
+<td><code>ads-focus</code> (Overall Insights, Availability)</td>
+<td><code>Gulab</code> only</td>
+</tr>
+<tr>
+<td><code>client2</code></td>
+<td><code>client2@bi.com</code></td>
+<td>Client 2 (Catalog Focus)</td>
+<td><code>catalog-focus</code> (Overall Insights, SKU Specific Data)</td>
+<td><code>Jivo</code> only</td>
+</tr>
+<tr>
+<td><code>client3</code></td>
+<td><code>client3@bi.com</code></td>
+<td>Client 3 (Executive)</td>
+<td><code>full</code> (Overall Insights, Availability, SKU Specific Data)</td>
+<td>Unfiltered (All Brands)</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>(Note: Both the short ID like <code>admin</code> and full email like <code>admin@bi.com</code> work in the User Name field.)</em></p>
+<h4 id="local-postgresql-database-credentials-serverenv">Local PostgreSQL Database Credentials (<code>server/.env</code>)</h4>
+<div class="table-container"><table>
+<thead><tr>
+<th>Key</th>
+<th>Value</th>
+<th>Purpose</th>
+</tr></thead><tbody>
+<tr>
+<td><code>PORT</code></td>
+<td><code>5000</code></td>
+<td>Backend API listening port</td>
+</tr>
+<tr>
+<td><code>DB_HOST</code></td>
+<td><code>localhost</code></td>
+<td>Local PostgreSQL host</td>
+</tr>
+<tr>
+<td><code>DB_PORT</code></td>
+<td><code>5432</code></td>
+<td>PostgreSQL port</td>
+</tr>
+<tr>
+<td><code>DB_DATABASE</code></td>
+<td><code>Analytics_DB</code></td>
+<td>Target PostgreSQL database name</td>
+</tr>
+<tr>
+<td><code>DB_USER</code></td>
+<td><code>postgres</code></td>
+<td>PostgreSQL username</td>
+</tr>
+<tr>
+<td><code>DB_PASSWORD</code></td>
+<td><code>Tanya@15</code></td>
+<td>Local PostgreSQL password (stored in <code>server/.env</code>)</td>
+</tr>
+</tbody>
+</table></div>
 <hr />
 <p><em>Manual compiled for incoming software engineers, product owners, and data teams.</em></p>
 </body>
