@@ -90,7 +90,7 @@ export default function App() {
   const [lastSyncTime, setLastSyncTime] = useState(null);
 
   // Centralized data fetcher with query-based cache busting and in-flight overlap guard
-  const loadData = useCallback(async (forceRefresh = false, isBackground = false) => {
+  const loadData = useCallback(async (forceRefresh = false, isBackground = false, forceMeta = false) => {
     if (isFetchingRef.current) return;
     isFetchingRef.current = true;
     if (!isBackground) {
@@ -103,11 +103,12 @@ export default function App() {
       }
 
       const queryParam = forceRefresh ? `?refresh=1&_t=${Date.now()}` : '';
+      const metaQueryParam = forceMeta ? `?refresh=1&_t=${Date.now()}` : '';
       const [adsRes, productsRes, distinctTitlesRes, distinctBrandsRes, kpisRes] = await Promise.all([
         fetch(`${API_BASE_URL}/api/banner-ads${queryParam}`),
         fetch(`${API_BASE_URL}/api/product-listings${queryParam}`),
-        fetch(`${API_BASE_URL}/api/distinct-titles${queryParam}`),
-        fetch(`${API_BASE_URL}/api/distinct-brands${queryParam}`),
+        fetch(`${API_BASE_URL}/api/distinct-titles${metaQueryParam}`),
+        fetch(`${API_BASE_URL}/api/distinct-brands${metaQueryParam}`),
         fetch(`${API_BASE_URL}/api/kpis${queryParam}`)
       ]);
 
@@ -254,7 +255,7 @@ export default function App() {
   // Manual force refresh button handler
   const handleManualRefresh = useCallback(() => {
     if (isRefreshing) return;
-    loadData(true, false);
+    loadData(true, false, true);
     if (refreshInterval > 0) {
       setCountdown(refreshInterval);
     }

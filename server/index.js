@@ -6,8 +6,8 @@ import pool, { dbHealth, formatDbError } from './db.js';
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Enable HTTP gzip/deflate compression for up to 80% smaller network transfers
-app.use(compression());
+// Enable fast HTTP gzip compression (level 1 prevents CPU bottleneck on large JSON streams)
+app.use(compression({ level: 1 }));
 
 // Enable CORS so the React app (including Netlify deployments) can request this API
 app.use(cors());
@@ -141,9 +141,9 @@ app.get('/api/banner-ads', async (req, res) => {
   }
 });
 
-// Endpoint to fetch product listings via low-memory keyset streaming (handles 1M+ rows within 512MB RAM)
+// Endpoint to fetch product listings via PostgreSQL json_agg keyset streaming (minimal Node CPU & RAM)
 app.get('/api/product-listings', async (req, res) => {
-  const BATCH_SIZE = 20000;
+  const BATCH_SIZE = 50000;
   let clientAborted = false;
   res.on('close', () => {
     if (!res.writableEnded) {
@@ -154,30 +154,37 @@ app.get('/api/product-listings', async (req, res) => {
   let headersSent = false;
   try {
     let lastSno = 0;
-    let isFirstRow = true;
+    let isFirstBatch = true;
 
     while (!clientAborted) {
       const result = await pool.query(
-        `SELECT
-           s_no,
-           rank_num,
-           TRIM(source_chain) AS source_chain,
-           title,
-           brand,
-           category,
-           rating_of_5,
-           price,
-           original_price,
-           TRIM(availability) AS availability,
-           discount,
-           TRIM(pincode) AS pincode,
-           city,
-           scrape_date,
-           product
-         FROM public.raw_data
-         WHERE s_no > $1
-         ORDER BY s_no ASC
-         LIMIT $2`,
+        `WITH batch AS (
+           SELECT
+             s_no,
+             rank_num,
+             TRIM(source_chain) AS source_chain,
+             title,
+             brand,
+             category,
+             rating_of_5,
+             price,
+             original_price,
+             TRIM(availability) AS availability,
+             discount,
+             TRIM(pincode) AS pincode,
+             city,
+             scrape_date,
+             product
+           FROM public.raw_data
+           WHERE s_no > $1
+           ORDER BY s_no ASC
+           LIMIT $2
+         )
+         SELECT
+           MAX(s_no) AS last_sno,
+           COUNT(*)::int AS row_count,
+           json_agg(batch)::text AS batch_json
+         FROM batch`,
         [lastSno, BATCH_SIZE]
       );
 
@@ -188,14 +195,16 @@ app.get('/api/product-listings', async (req, res) => {
         headersSent = true;
       }
 
-      if (result.rows.length === 0) {
+      const row = result.rows[0];
+      if (!row || !row.row_count || !row.batch_json) {
         break;
       }
 
-      lastSno = result.rows[result.rows.length - 1].s_no;
-      const serialized = result.rows.map((row) => JSON.stringify(row)).join(',');
-      const chunk = isFirstRow ? serialized : `,${serialized}`;
-      isFirstRow = false;
+      lastSno = row.last_sno;
+      // Strip outer '[' and ']' from PostgreSQL json_agg array so batches concatenate cleanly
+      const innerJson = row.batch_json.slice(1, -1);
+      const chunk = isFirstBatch ? innerJson : `,${innerJson}`;
+      isFirstBatch = false;
 
       if (!res.write(chunk)) {
         await new Promise((resolve) => {
@@ -209,7 +218,7 @@ app.get('/api/product-listings', async (req, res) => {
         });
       }
 
-      if (result.rows.length < BATCH_SIZE) {
+      if (row.row_count < BATCH_SIZE) {
         break;
       }
     }
